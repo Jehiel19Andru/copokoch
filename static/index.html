@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Etapas del Copo de Nieve de Koch</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+        }
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 1.5rem;
+            max-width: 96rem;
+            margin: auto;
+            overflow-x: auto;
+        }
+        canvas {
+            background-color: #ffffff;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1), 0 4px 8px rgba(0, 0, 0, 0.05);
+            touch-action: none;
+            transition: all 0.5s ease-in-out;
+        }
+        .button-gradient {
+            background-image: linear-gradient(to right, #60a5fa, #3b82f6);
+            transition: all 0.3s ease;
+        }
+        .button-gradient:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
+        }
+        .button-clear {
+            background-color: #d1d5db;
+            color: #4b5563;
+            transition: all 0.3s ease;
+        }
+        .button-clear:hover:not(:disabled) {
+            background-color: #9ca3af;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
+        }
+        .button-stop {
+            background-color: #ef4444;
+            color: white;
+            transition: all 0.3s ease;
+        }
+        .button-stop:hover:not(:disabled) {
+            background-color: #dc2626;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
+        }
+    </style>
+</head>
+<body class="bg-[#f0f4f8] text-gray-800">
+
+    <div class="container">
+        <h1 class="text-4xl sm:text-5xl font-bold text-center text-gray-900 mt-8 mb-4">
+            Etapas del Copo de Nieve de Koch
+        </h1>
+        <p class="text-center text-lg text-gray-600 mb-8 max-w-2xl">
+            Genera y visualiza la evolución del fractal del copo de nieve de Koch, mostrando cada etapa de forma secuencial. Usa la rueda del mouse para acercar/alejar y arrastra para moverte.
+        </p>
+        
+        <form id="koch-form" 
+              class="w-full max-w-3xl bg-white p-6 rounded-3xl shadow-2xl flex flex-col gap-6 mb-8">
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label for="order-input" class="block text-sm font-semibold text-gray-700 mb-2">
+                        Número de etapas:
+                    </label>
+                    <input type="number" id="order-input" value="3" min="0"
+                           class="w-full px-4 py-3 border border-gray-300 bg-gray-50 text-gray-800 rounded-xl 
+                                  focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow">
+                </div>
+
+                <div>
+                    <label for="speed-input" class="block text-sm font-semibold text-gray-700 mb-2">
+                        Velocidad del dibujo:
+                    </label>
+                    <input type="range" id="speed-input" value="10" min="1" max="100"
+                           class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer 
+                                  focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow">
+                    <div class="text-xs text-gray-500 mt-1">Más lento ← → Más rápido</div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap gap-4 justify-center md:justify-end">
+                <button type="submit" id="draw-button"
+                        class="flex items-center justify-center gap-2 px-6 py-3 text-white font-semibold rounded-xl 
+                               shadow-lg button-gradient disabled:opacity-50 disabled:cursor-not-allowed">
+                    🎨 Dibujar
+                </button>
+                <button type="button" id="clear-button"
+                        class="flex items-center justify-center gap-2 px-6 py-3 font-semibold rounded-xl 
+                               shadow-lg button-clear disabled:opacity-50 disabled:cursor-not-allowed">
+                    🧹 Limpiar
+                </button>
+                <button type="button" id="stop-button"
+                        class="flex items-center justify-center gap-2 px-6 py-3 font-semibold rounded-xl 
+                               shadow-lg button-stop disabled:opacity-50 disabled:cursor-not-allowed">
+                    ⏹️ Detener
+                </button>
+            </div>
+        </form>
+
+        <div id="message-area" class="text-center text-red-500 mb-4 font-semibold"></div>
+
+        <canvas id="koch-canvas" class="w-full h-auto max-w-full" style="height: 600px;"></canvas>
+    </div>
+
+    <script>
+        (function() {
+            const canvas = document.getElementById('koch-canvas');
+            const ctx = canvas.getContext('2d');
+            const form = document.getElementById('koch-form');
+            const orderInput = document.getElementById('order-input');
+            const speedInput = document.getElementById('speed-input');
+            const drawButton = document.getElementById('draw-button');
+            const clearButton = document.getElementById('clear-button');
+            const stopButton = document.getElementById('stop-button');
+            const messageArea = document.getElementById('message-area');
+
+            let currentX, currentY, currentAngle;
+            let isDrawing = false;
+            let stopDrawing = false;
+            
+            const initTurtle = (x, y, angle) => {
+                currentX = x;
+                currentY = y;
+                currentAngle = angle;
+                ctx.beginPath();
+                ctx.moveTo(currentX, currentY);
+            };
+
+            const forward = (distance) => {
+                const radians = currentAngle * Math.PI / 180;
+                const newX = currentX + distance * Math.cos(radians);
+                const newY = currentY + distance * Math.sin(radians);
+                ctx.lineTo(newX, newY);
+                ctx.stroke();
+                currentX = newX;
+                currentY = newY;
+            };
+
+            const left = (degrees) => { currentAngle -= degrees; };
+            const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+            const kochCurve = async (order, size, delay) => {
+                if (stopDrawing) return;
+                if (order === 0) {
+                    forward(size);
+                    await sleep(delay);
+                } else {
+                    for (let turn of [60, -120, 60, 0]) {
+                        if (stopDrawing) return;
+                        await kochCurve(order - 1, size / 3, delay);
+                        left(turn);
+                    }
+                }
+            };
+
+            const drawKochSequence = async () => {
+                if (isDrawing) return;
+                isDrawing = true;
+                stopDrawing = false;
+
+                drawButton.disabled = true;
+                clearButton.disabled = true;
+                stopButton.disabled = false;
+                orderInput.disabled = true;
+                speedInput.disabled = true;
+                messageArea.textContent = 'Dibujando...';
+
+                const maxOrder = parseInt(orderInput.value);
+                const rawDelay = 100 - parseInt(speedInput.value);
+                const delay = rawDelay > 0 ? rawDelay : 1;
+
+                const size = Math.min(canvas.width, canvas.height) * 0.3;
+                // Ajustar el espaciado para que haya suficiente espacio para el texto y las figuras
+                const spacing = size * 1.8; // Aumentado para mejor separación
+                const totalWidth = (maxOrder + 1) * spacing;
+                
+                const parentWidth = canvas.parentElement.offsetWidth;
+                canvas.width = Math.max(parentWidth, totalWidth);
+                canvas.height = 600;
+
+                const offsetX = (canvas.width - totalWidth) / 2;
+                const startY = canvas.height / 2;
+
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.strokeStyle = '#3b82f6'; // Color de las líneas del fractal
+                ctx.lineWidth = 2;
+
+                for (let order = 0; order <= maxOrder; order++) {
+                    if (stopDrawing) break;
+                    const currentSpaceX = offsetX + order * spacing;
+                    const currentCurveX = currentSpaceX + (spacing - size) / 2; // Posición X inicial de la curva
+
+                    // Dibuja el texto del número de etapa
+                    ctx.font = '24px Inter, sans-serif';
+                    ctx.fillStyle = '#4b5563'; // Color del texto
+                    ctx.textAlign = 'center'; 
+                    // Ajustamos la posición Y para que esté más pegado a la parte superior de la curva
+                    ctx.fillText(`n = ${order}`, currentCurveX + size / 2, startY - (size / 2) - 30); 
+
+                    initTurtle(currentCurveX, startY, 0);
+                    await kochCurve(order, size, delay);
+                    await sleep(500);
+                }
+
+                messageArea.textContent = stopDrawing ? 'Dibujo detenido.' : 'Dibujo completado.';
+                drawButton.disabled = false;
+                clearButton.disabled = false;
+                stopButton.disabled = true;
+                orderInput.disabled = false;
+                speedInput.disabled = false;
+                isDrawing = false;
+            };
+
+            const clearCanvas = () => {
+                stopDrawing = true;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                messageArea.textContent = 'Lienzo limpiado.';
+                drawButton.disabled = false;
+                clearButton.disabled = false;
+                stopButton.disabled = true;
+                orderInput.disabled = false;
+                speedInput.disabled = false;
+                isDrawing = false;
+            };
+
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const order = parseInt(orderInput.value);
+                if (order < 0) {
+                     messageArea.textContent = "El número de etapas debe ser 0 o mayor.";
+                     return;
+                }
+                await drawKochSequence();
+            });
+
+            clearButton.addEventListener('click', clearCanvas);
+            stopButton.addEventListener('click', () => stopDrawing = true);
+
+            window.addEventListener('load', () => {
+                canvas.width = canvas.parentElement.offsetWidth;
+                canvas.height = 600;
+                drawKochSequence();
+            });
+            window.addEventListener('resize', () => {
+                canvas.width = canvas.parentElement.offsetWidth;
+                canvas.height = 600;
+                if (!isDrawing) drawKochSequence();
+            });
+        })();
+    </script>
+</body>
+</html>
